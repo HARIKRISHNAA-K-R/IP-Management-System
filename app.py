@@ -127,6 +127,18 @@ def logout():
 @app.route("/api/visit", methods=["POST"])
 def record_visit():
 
+    expected_secret = os.environ.get("INGEST_SECRET", "")
+    provided_secret = request.headers.get("Authorization", "")
+
+    if not expected_secret:
+        return jsonify({"error": "API not configured"}), 503
+
+    if not hmac.compare_digest(
+        provided_secret,
+        f"Bearer {expected_secret}"
+    ):
+        return jsonify({"error": "Unauthorized"}), 401
+
     data = request.get_json(silent=True) or {}
     website_id = data.get("website_id")
 
