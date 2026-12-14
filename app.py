@@ -11,6 +11,7 @@ import requests
 import pandas as pd
 import os
 import io
+import ipaddress
 import secrets
 import hmac
 from functools import wraps
@@ -151,7 +152,12 @@ def record_visit():
     operating_system = user_agent.os.family
     device = user_agent.device.family
 
-    ip = request.remote_addr or "Unknown"
+    forwarded_ip = request.headers.get("X-Visitor-IP", "").strip()
+
+try:
+    ip = str(ipaddress.ip_address(forwarded_ip))
+except ValueError:
+    return jsonify({"error": "Invalid visitor IP"}), 400 or "Unknown"
 
     country = "Unknown"
     city = "Unknown"
