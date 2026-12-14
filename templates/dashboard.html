@@ -1,90 +1,141 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Visitor Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visitor Management Dashboard</title>
 
     <style>
-
-        body{
-            font-family: Arial;
-            padding:20px;
-            background:#f4f4f4;
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 25px;
         }
 
-        table{
-            width:100%;
-            border-collapse:collapse;
-            background:white;
+        h1 {
+            color: #202938;
         }
 
-        th, td{
-            border:1px solid #ccc;
-            padding:10px;
-            text-align:center;
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin: 25px 0;
         }
 
-        th{
-            background:#333;
-            color:white;
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
         }
 
-        button{
-            padding:10px 15px;
-            border:none;
-            background:#333;
-            color:white;
-            border-radius:5px;
-            cursor:pointer;
+        .card h2 {
+            font-size: 18px;
+            color: #555;
         }
 
+        .number {
+            font-size: 30px;
+            font-weight: bold;
+            color: #2563eb;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background: #202938;
+            color: white;
+        }
+
+        .export {
+            display: inline-block;
+            padding: 10px 15px;
+            background: #2563eb;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            margin: 5px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
     </style>
 </head>
 
 <body>
 
-    <h1>Visitor Dashboard</h1>
+    <h1>Visitor Management Dashboard</h1>
+    <p>Centralized analytics for your websites</p>
 
-    <h2>
-        Unique Visitors: {{ unique_visitors }}
-    </h2>
+    <div class="stats">
 
-    <a href="/export">
-        <button>
-            Export CSV
-        </button>
-    </a>
+        {% for item in stats %}
+        <div class="card">
+            <h2>{{ item.website_name }}</h2>
+            <p>Total Visits</p>
+            <div class="number">{{ item.total_visitors }}</div>
+            <p>Unique IP addresses: {{ item.unique_ips }}</p>
 
-    <br><br>
-
-    <table>
-
-        <tr>
-            <th>ID</th>
-            <th>IP Address</th>
-            <th>Browser</th>
-            <th>Operating System</th>
-            <th>Device</th>
-            <th>Country</th>
-            <th>City</th>
-            <th>Visit Time</th>
-        </tr>
-
-        {% for visitor in visitors %}
-
-        <tr>
-            <td>{{ visitor[0] }}</td>
-            <td>{{ visitor[1] }}</td>
-            <td>{{ visitor[2] }}</td>
-            <td>{{ visitor[3] }}</td>
-            <td>{{ visitor[4] }}</td>
-            <td>{{ visitor[5] }}</td>
-            <td>{{ visitor[6] }}</td>
-            <td>{{ visitor[7] }}</td>
-        </tr>
-
+            <a class="export"
+               href="/export?website_id={{ item.website_id }}">
+               Export CSV
+            </a>
+        </div>
         {% endfor %}
 
-    </table>
+    </div>
+
+    <h2>All Visitor Records</h2>
+
+    <a class="export" href="/export">Export All Records</a>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Website</th>
+                    <th>IP Address</th>
+                    <th>Browser</th>
+                    <th>Operating System</th>
+                    <th>Device</th>
+                    <th>Country</th>
+                    <th>City</th>
+                    <th>Visit Time</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for visitor in visitors %}
+                <tr>
+                    <td>{{ visitor.website_name }}</td>
+                    <td>{{ visitor.ip_address }}</td>
+                    <td>{{ visitor.browser }}</td>
+                    <td>{{ visitor.operating_system }}</td>
+                    <td>{{ visitor.device }}</td>
+                    <td>{{ visitor.country }}</td>
+                    <td>{{ visitor.city }}</td>
+                    <td>{{ visitor.visit_time }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 
 </body>
 </html>
