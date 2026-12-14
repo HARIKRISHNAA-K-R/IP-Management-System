@@ -1,5 +1,8 @@
 
-from flask import Flask, render_template, request, jsonify, send_file
+from flask import (
+    Flask, render_template, request, jsonify,
+    send_file, redirect, url_for, session
+)
 import mysql.connector
 from mysql.connector import Error
 from user_agents import parse
@@ -8,8 +11,20 @@ import requests
 import pandas as pd
 import os
 import io
+import secrets
+import hmac
+from functools import wraps
 
 app = Flask(__name__)
+
+# SESSION SECURITY
+app.secret_key = os.environ["FLASK_SECRET_KEY"]
+app.config.update(
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax"
+)
+
 
 # DATABASE CONNECTION
 def get_db_connection():
@@ -23,10 +38,89 @@ def get_db_connection():
     )
 
 
+# ADMINISTRATOR LOGIN REQUIRED
+def login_required(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        if not session.get("admin_logged_in"):
+            return redirect(url_for("login"))
+        return function(*args, **kwargs)
+    return wrapper
+
+
+# CSRF TOKEN
+def get_csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    return session["csrf_token"]
+
+
 # HOME PAGE
 @app.route("/")
 def home():
     return render_template("index.html")
+
+
+# ADMIN LOGIN
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if session.get("admin_logged_in"):
+        return redirect(url_for("dashboard"))
+
+    error = None
+    csrf_token = get_csrf_token()
+
+    if request.method == "POST":
+
+        submitted_token = request.form.get("csrf_token", "")
+
+        if not hmac.compare_digest(submitted_token, csrf_token):
+            return "Invalid request. Please refresh the page.", 400
+
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
+
+        correct_username = os.environ.get("ADMIN_USERNAME", "")
+        correct_password = os.environ.get("ADMIN_PASSWORD", "")
+
+        username_ok = hmac.compare_digest(
+            username, correct_username
+        )
+        password_ok = hmac.compare_digest(
+            password, correct_password
+        )
+
+        if correct_username and correct_password and username_ok and password_ok:
+            session.clear()
+            session["admin_logged_in"] = True
+            session["csrf_token"] = secrets.token_urlsafe(32)
+            return redirect(url_for("dashboard"))
+
+        error = "Incorrect username or password."
+
+    return render_template(
+        "login.html",
+        error=error,
+        csrf_token=csrf_token
+    )
+
+
+# ADMIN LOGOUT
+@app.route("/logout", methods=["POST"])
+@login_required
+def logout():
+
+    submitted_token = request.form.get("csrf_token", "")
+    saved_token = session.get("csrf_token", "")
+
+    if not saved_token or not hmac.compare_digest(
+        submitted_token, saved_token
+    ):
+        return "Invalid request.", 400
+
+    session.clear()
+    return redirect(url_for("login"))
 
 
 # VISITOR EVENT API
@@ -39,17 +133,14 @@ def record_visit():
     if website_id not in (1, 2):
         return jsonify({"error": "Invalid website"}), 400
 
-    # Basic browser information
     user_agent = parse(request.headers.get("User-Agent", ""))
 
     browser = user_agent.browser.family
     operating_system = user_agent.os.family
     device = user_agent.device.family
 
-    # IP address from the direct connection
     ip = request.remote_addr or "Unknown"
 
-    # Approximate location lookup
     country = "Unknown"
     city = "Unknown"
 
@@ -68,6 +159,7 @@ def record_visit():
         pass
 
     db = None
+    cursor = None
 
     try:
         db = get_db_connection()
@@ -101,16 +193,19 @@ def record_visit():
         return jsonify({"error": "Database error"}), 500
 
     finally:
-        if db and db.is_connected():
+        if cursor:
             cursor.close()
+        if db and db.is_connected():
             db.close()
 
 
 # CENTRAL DASHBOARD
 @app.route("/dashboard")
+@login_required
 def dashboard():
 
     db = None
+    cursor = None
 
     try:
         db = get_db_connection()
@@ -146,7 +241,8 @@ def dashboard():
         return render_template(
             "dashboard.html",
             stats=stats,
-            visitors=visitors
+            visitors=visitors,
+            csrf_token=get_csrf_token()
         )
 
     except Error:
@@ -154,13 +250,15 @@ def dashboard():
         return "Dashboard database error. Check Render logs.", 500
 
     finally:
-        if db and db.is_connected():
+        if cursor:
             cursor.close()
+        if db and db.is_connected():
             db.close()
 
 
 # CSV EXPORT
 @app.route("/export")
+@login_required
 def export_csv():
 
     website_id = request.args.get("website_id", type=int)
@@ -201,9 +299,9 @@ def export_csv():
             download_name="visitors.csv"
         )
 
-    except Error:
+    except Exception:
         app.logger.exception("CSV export failed")
-        return "Export failed", 500
+        return "Export failed. Check Render logs.", 500
 
     finally:
         if db and db.is_connected():
