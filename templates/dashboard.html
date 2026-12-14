@@ -82,6 +82,11 @@
 
     <h1>Visitor Management Dashboard</h1>
     <p>Centralized analytics for your websites</p>
+<form action="/logout" method="POST">
+    <input type="hidden" name="csrf_token"
+           value="{{ csrf_token }}">
+    <button type="submit">Logout</button>
+</form>
 
     <div class="stats">
 
