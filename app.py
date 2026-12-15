@@ -46,7 +46,9 @@ def login_required(function):
     def wrapper(*args, **kwargs):
         if not session.get("admin_logged_in"):
             return redirect(url_for("login"))
+
         return function(*args, **kwargs)
+
     return wrapper
 
 
@@ -54,6 +56,7 @@ def login_required(function):
 def get_csrf_token():
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_urlsafe(32)
+
     return session["csrf_token"]
 
 
@@ -77,7 +80,9 @@ def login():
 
         submitted_token = request.form.get("csrf_token", "")
 
-        if not hmac.compare_digest(submitted_token, csrf_token):
+        if not hmac.compare_digest(
+            submitted_token, csrf_token
+        ):
             return "Invalid request. Please refresh the page.", 400
 
         username = request.form.get("username", "")
@@ -89,6 +94,7 @@ def login():
         username_ok = hmac.compare_digest(
             username, correct_username
         )
+
         password_ok = hmac.compare_digest(
             password, correct_password
         )
@@ -102,6 +108,7 @@ def login():
             session.clear()
             session["admin_logged_in"] = True
             session["csrf_token"] = secrets.token_urlsafe(32)
+
             return redirect(url_for("dashboard"))
 
         error = "Incorrect username or password."
@@ -127,6 +134,7 @@ def logout():
         return "Invalid request.", 400
 
     session.clear()
+
     return redirect(url_for("login"))
 
 
@@ -155,17 +163,22 @@ def record_visit():
         return jsonify({"error": "Invalid website"}), 400
 
     # BROWSER INFORMATION
-    user_agent = parse(request.headers.get("User-Agent", ""))
+    user_agent = parse(
+        request.headers.get("User-Agent", "")
+    )
 
     browser = user_agent.browser.family
     operating_system = user_agent.os.family
     device = user_agent.device.family
 
     # VALIDATE VISITOR IP
-    forwarded_ip = request.headers.get("X-Visitor-IP", "").strip()
+    forwarded_ip = request.headers.get(
+        "X-Visitor-IP", ""
+    ).strip()
 
     try:
         ip = str(ipaddress.ip_address(forwarded_ip))
+
     except ValueError:
         return jsonify({"error": "Invalid visitor IP"}), 400
 
@@ -176,28 +189,40 @@ def record_visit():
     try:
         response = requests.get(
             f"https://ip-api.com/json/{ip}",
-            params={"fields": "status,country,city"},
+            params={
+                "fields": "status,country,city"
+            },
             timeout=5
         )
 
         response.raise_for_status()
+
         location = response.json()
 
         if location.get("status") == "success":
             country = location.get("country") or "Unknown"
             city = location.get("city") or "Unknown"
 
+        else:
+            app.logger.warning(
+                "Geolocation service returned unsuccessful status"
+            )
+
     except requests.Timeout:
-        app.logger.warning("Geolocation lookup timed out")
+        app.logger.warning(
+            "Geolocation lookup timed out"
+        )
 
-except requests.RequestException as e:
-    app.logger.warning(
-        "Geolocation network error: %s",
-        type(e).__name__
-    )
+    except requests.RequestException as e:
+        app.logger.warning(
+            "Geolocation network error: %s",
+            type(e).__name__
+        )
 
-except ValueError:
-    app.logger.warning("Geolocation returned invalid JSON")
+    except ValueError:
+        app.logger.warning(
+            "Geolocation returned invalid JSON"
+        )
 
     # DATABASE INSERT
     db = None
@@ -210,8 +235,16 @@ except ValueError:
         cursor.execute(
             """
             INSERT INTO visitors
-            (website_id, ip_address, browser,
-             operating_system, device, country, city, visit_time)
+            (
+                website_id,
+                ip_address,
+                browser,
+                operating_system,
+                device,
+                country,
+                city,
+                visit_time
+            )
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
             """,
             (
@@ -228,11 +261,18 @@ except ValueError:
 
         db.commit()
 
-        return jsonify({"message": "Visit recorded"}), 201
+        return jsonify({
+            "message": "Visit recorded"
+        }), 201
 
     except Error:
-        app.logger.exception("Database insert failed")
-        return jsonify({"error": "Database error"}), 500
+        app.logger.exception(
+            "Database insert failed"
+        )
+
+        return jsonify({
+            "error": "Database error"
+        }), 500
 
     finally:
         if cursor:
@@ -256,13 +296,17 @@ def dashboard():
 
         cursor.execute(
             """
-            SELECT w.website_id, w.website_name,
-                   COUNT(v.id) AS total_visitors,
-                   COUNT(DISTINCT v.ip_address) AS unique_ips
+            SELECT
+                w.website_id,
+                w.website_name,
+                COUNT(v.id) AS total_visitors,
+                COUNT(DISTINCT v.ip_address) AS unique_ips
             FROM websites w
             LEFT JOIN visitors v
-            ON w.website_id = v.website_id
-            GROUP BY w.website_id, w.website_name
+                ON w.website_id = v.website_id
+            GROUP BY
+                w.website_id,
+                w.website_name
             ORDER BY w.website_id
             """
         )
@@ -274,7 +318,7 @@ def dashboard():
             SELECT v.*, w.website_name
             FROM visitors v
             JOIN websites w
-            ON v.website_id = w.website_id
+                ON v.website_id = w.website_id
             ORDER BY v.id DESC
             """
         )
@@ -289,7 +333,10 @@ def dashboard():
         )
 
     except Error:
-        app.logger.exception("Dashboard database error")
+        app.logger.exception(
+            "Dashboard database error"
+        )
+
         return "Dashboard database error. Check Render logs.", 500
 
     finally:
@@ -305,7 +352,9 @@ def dashboard():
 @login_required
 def export_csv():
 
-    website_id = request.args.get("website_id", type=int)
+    website_id = request.args.get(
+        "website_id", type=int
+    )
 
     if website_id not in (None, 1, 2):
         return "Invalid website ID", 400
@@ -319,7 +368,7 @@ def export_csv():
             SELECT v.*, w.website_name
             FROM visitors v
             JOIN websites w
-            ON v.website_id = w.website_id
+                ON v.website_id = w.website_id
         """
 
         params = ()
@@ -330,10 +379,19 @@ def export_csv():
 
         query += " ORDER BY v.id DESC"
 
-        df = pd.read_sql(query, db, params=params)
+        df = pd.read_sql(
+            query,
+            db,
+            params=params
+        )
 
         output = io.BytesIO()
-        df.to_csv(output, index=False)
+
+        df.to_csv(
+            output,
+            index=False
+        )
+
         output.seek(0)
 
         return send_file(
@@ -344,7 +402,10 @@ def export_csv():
         )
 
     except Exception:
-        app.logger.exception("CSV export failed")
+        app.logger.exception(
+            "CSV export failed"
+        )
+
         return "Export failed. Check Render logs.", 500
 
     finally:
@@ -352,5 +413,6 @@ def export_csv():
             db.close()
 
 
+# APPLICATION START
 if __name__ == "__main__":
     app.run(debug=False)
