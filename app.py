@@ -182,41 +182,41 @@ def record_visit():
     except ValueError:
         return jsonify({"error": "Invalid visitor IP"}), 400
 
-    # GEOLOCATION
-country = "Unknown"
-city = "Unknown"
+        # GEOLOCATION
+    country = "Unknown"
+    city = "Unknown"
 
-try:
-    response = requests.get(
-        f"https://ipwho.is/{ip}",
-        timeout=5
-    )
-
-    response.raise_for_status()
-
-    location = response.json()
-
-    if location.get("success"):
-        country = location.get("country") or "Unknown"
-        city = location.get("city") or "Unknown"
-
-    else:
-        app.logger.warning(
-            "Geolocation lookup failed: %s",
-            location.get("message", "Unknown error")
+    try:
+        response = requests.get(
+            f"https://ipwho.is/{ip}",
+            timeout=5
         )
 
-except requests.Timeout:
-    app.logger.warning("Geolocation lookup timed out")
+        response.raise_for_status()
 
-except requests.RequestException as e:
-    app.logger.warning(
-        "Geolocation network error: %s",
-        type(e).__name__
-    )
+        location = response.json()
 
-except ValueError:
-    app.logger.warning("Geolocation returned invalid JSON")
+        if location.get("success"):
+            country = location.get("country") or "Unknown"
+            city = location.get("city") or "Unknown"
+
+        else:
+            app.logger.warning(
+                "Geolocation lookup failed: %s",
+                location.get("message", "Unknown error")
+            )
+
+    except requests.Timeout:
+        app.logger.warning("Geolocation lookup timed out")
+
+    except requests.RequestException as e:
+        app.logger.warning(
+            "Geolocation network error: %s",
+            type(e).__name__
+        )
+
+    except ValueError:
+        app.logger.warning("Geolocation returned invalid JSON")
 
     # DATABASE INSERT
     db = None
@@ -260,9 +260,7 @@ except ValueError:
         }), 201
 
     except Error:
-        app.logger.exception(
-            "Database insert failed"
-        )
+        app.logger.exception("Database insert failed")
 
         return jsonify({
             "error": "Database error"
@@ -274,8 +272,6 @@ except ValueError:
 
         if db and db.is_connected():
             db.close()
-
-
 # CENTRAL DASHBOARD
 @app.route("/dashboard")
 @login_required
