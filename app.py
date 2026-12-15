@@ -183,46 +183,40 @@ def record_visit():
         return jsonify({"error": "Invalid visitor IP"}), 400
 
     # GEOLOCATION
-    country = "Unknown"
-    city = "Unknown"
+country = "Unknown"
+city = "Unknown"
 
-    try:
-        response = requests.get(
-            f"https://ip-api.com/json/{ip}",
-            params={
-                "fields": "status,country,city"
-            },
-            timeout=5
-        )
+try:
+    response = requests.get(
+        f"https://ipwho.is/{ip}",
+        timeout=5
+    )
 
-        response.raise_for_status()
+    response.raise_for_status()
 
-        location = response.json()
+    location = response.json()
 
-        if location.get("status") == "success":
-            country = location.get("country") or "Unknown"
-            city = location.get("city") or "Unknown"
+    if location.get("success"):
+        country = location.get("country") or "Unknown"
+        city = location.get("city") or "Unknown"
 
-        else:
-            app.logger.warning(
-                "Geolocation service returned unsuccessful status"
-            )
-
-    except requests.Timeout:
+    else:
         app.logger.warning(
-            "Geolocation lookup timed out"
+            "Geolocation lookup failed: %s",
+            location.get("message", "Unknown error")
         )
 
-    except requests.RequestException as e:
-        app.logger.warning(
-            "Geolocation network error: %s",
-            type(e).__name__
-        )
+except requests.Timeout:
+    app.logger.warning("Geolocation lookup timed out")
 
-    except ValueError:
-        app.logger.warning(
-            "Geolocation returned invalid JSON"
-        )
+except requests.RequestException as e:
+    app.logger.warning(
+        "Geolocation network error: %s",
+        type(e).__name__
+    )
+
+except ValueError:
+    app.logger.warning("Geolocation returned invalid JSON")
 
     # DATABASE INSERT
     db = None
