@@ -188,7 +188,7 @@ def record_visit():
             city = location.get("city") or "Unknown"
 
     except requests.Timeout:
-    app.logger.warning("Geolocation lookup timed out")
+        app.logger.warning("Geolocation lookup timed out")
 
 except requests.RequestException as e:
     app.logger.warning(
