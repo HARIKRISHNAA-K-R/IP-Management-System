@@ -20,6 +20,7 @@ app = Flask(__name__)
 
 # SESSION SECURITY
 app.secret_key = os.environ["FLASK_SECRET_KEY"]
+
 app.config.update(
     SESSION_COOKIE_SECURE=True,
     SESSION_COOKIE_HTTPONLY=True,
@@ -92,7 +93,12 @@ def login():
             password, correct_password
         )
 
-        if correct_username and correct_password and username_ok and password_ok:
+        if (
+            correct_username
+            and correct_password
+            and username_ok
+            and password_ok
+        ):
             session.clear()
             session["admin_logged_in"] = True
             session["csrf_token"] = secrets.token_urlsafe(32)
@@ -128,6 +134,7 @@ def logout():
 @app.route("/api/visit", methods=["POST"])
 def record_visit():
 
+    # VERIFY API SECRET
     expected_secret = os.environ.get("INGEST_SECRET", "")
     provided_secret = request.headers.get("Authorization", "")
 
@@ -140,42 +147,50 @@ def record_visit():
     ):
         return jsonify({"error": "Unauthorized"}), 401
 
+    # GET WEBSITE ID
     data = request.get_json(silent=True) or {}
     website_id = data.get("website_id")
 
     if website_id not in (1, 2):
         return jsonify({"error": "Invalid website"}), 400
 
+    # BROWSER INFORMATION
     user_agent = parse(request.headers.get("User-Agent", ""))
 
     browser = user_agent.browser.family
     operating_system = user_agent.os.family
     device = user_agent.device.family
 
+    # VALIDATE VISITOR IP
     forwarded_ip = request.headers.get("X-Visitor-IP", "").strip()
 
-try:
-    ip = str(ipaddress.ip_address(forwarded_ip))
-except ValueError:
-    return jsonify({"error": "Invalid visitor IP"}), 400 or "Unknown"
+    try:
+        ip = str(ipaddress.ip_address(forwarded_ip))
+    except ValueError:
+        return jsonify({"error": "Invalid visitor IP"}), 400
 
+    # GEOLOCATION
     country = "Unknown"
     city = "Unknown"
 
     try:
         response = requests.get(
             f"https://ip-api.com/json/{ip}",
-            timeout=3
+            params={"fields": "status,country,city"},
+            timeout=5
         )
+
+        response.raise_for_status()
         location = response.json()
 
         if location.get("status") == "success":
-            country = location.get("country", "Unknown")
-            city = location.get("city", "Unknown")
+            country = location.get("country") or "Unknown"
+            city = location.get("city") or "Unknown"
 
-    except requests.RequestException:
-        pass
+    except (requests.RequestException, ValueError):
+        app.logger.warning("Geolocation lookup failed")
 
+    # DATABASE INSERT
     db = None
     cursor = None
 
@@ -213,6 +228,7 @@ except ValueError:
     finally:
         if cursor:
             cursor.close()
+
         if db and db.is_connected():
             db.close()
 
@@ -270,6 +286,7 @@ def dashboard():
     finally:
         if cursor:
             cursor.close()
+
         if db and db.is_connected():
             db.close()
 
