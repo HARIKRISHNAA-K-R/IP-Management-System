@@ -187,8 +187,17 @@ def record_visit():
             country = location.get("country") or "Unknown"
             city = location.get("city") or "Unknown"
 
-    except (requests.RequestException, ValueError):
-        app.logger.warning("Geolocation lookup failed")
+    except requests.Timeout:
+    app.logger.warning("Geolocation lookup timed out")
+
+except requests.RequestException as e:
+    app.logger.warning(
+        "Geolocation network error: %s",
+        type(e).__name__
+    )
+
+except ValueError:
+    app.logger.warning("Geolocation returned invalid JSON")
 
     # DATABASE INSERT
     db = None
