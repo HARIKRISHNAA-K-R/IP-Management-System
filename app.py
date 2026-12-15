@@ -162,24 +162,24 @@ def record_visit():
     if website_id not in (1, 2):
         return jsonify({"error": "Invalid website"}), 400
 
-    # BROWSER INFORMATION
+        # BROWSER INFORMATION
     user_agent = parse(
         request.headers.get("User-Agent", "")
     )
 
     browser = user_agent.browser.family
-operating_system = user_agent.os.family
+    operating_system = user_agent.os.family
 
-if user_agent.is_mobile:
-    device = "Mobile"
-elif user_agent.is_tablet:
-    device = "Tablet"
-elif user_agent.is_pc:
-    device = "Desktop"
-else:
-    device = "Other"
+    if user_agent.is_mobile:
+        device = "Mobile"
+    elif user_agent.is_tablet:
+        device = "Tablet"
+    elif user_agent.is_pc:
+        device = "Desktop"
+    else:
+        device = "Other"
 
-    # VALIDATE VISITOR IP
+        # VALIDATE VISITOR IP
     forwarded_ip = request.headers.get(
         "X-Visitor-IP", ""
     ).strip()
