@@ -168,8 +168,16 @@ def record_visit():
     )
 
     browser = user_agent.browser.family
-    operating_system = user_agent.os.family
-    device = user_agent.device.family
+operating_system = user_agent.os.family
+
+if user_agent.is_mobile:
+    device = "Mobile"
+elif user_agent.is_tablet:
+    device = "Tablet"
+elif user_agent.is_pc:
+    device = "Desktop"
+else:
+    device = "Other"
 
     # VALIDATE VISITOR IP
     forwarded_ip = request.headers.get(
