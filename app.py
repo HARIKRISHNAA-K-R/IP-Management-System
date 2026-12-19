@@ -333,7 +333,7 @@ def record_visit():
 
     elif cooldown_active:
 
-        app.logger.info(
+        app.logger.warning(
             "IPWhois cooldown active. "
             "Skipping geolocation request."
         )
