@@ -7,6 +7,8 @@ from mysql.connector import Error
 from user_agents import parse
 from datetime import datetime
 import requests
+import time
+from threading import Lock
 import pandas as pd
 import os
 import io
