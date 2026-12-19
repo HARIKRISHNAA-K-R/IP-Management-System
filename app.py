@@ -22,7 +22,12 @@ app = Flask(__name__)
 # GEOLOCATION CACHE
 geo_cache = {}
 geo_cache_lock = Lock()
+
 GEO_CACHE_DURATION = 86400  # 24 hours
+
+# GLOBAL IPWHOIS RATE-LIMIT COOLDOWN
+geo_retry_after = 0
+DEFAULT_COOLDOWN = 86400  # 24 hours if Retry-After is missing
 
 
 # SESSION SECURITY
@@ -149,6 +154,8 @@ def logout():
 @app.route("/api/visit", methods=["POST"])
 def record_visit():
 
+    global geo_retry_after
+
     # VERIFY API SECRET
     expected_secret = os.environ.get("INGEST_SECRET", "")
     provided_secret = request.headers.get("Authorization", "")
@@ -203,20 +210,31 @@ def record_visit():
 
     current_time = time.time()
 
+    # CHECK CACHE
     with geo_cache_lock:
+
         cached_location = geo_cache.get(ip)
 
         if cached_location:
+
             cached_country, cached_city, cached_time = cached_location
 
             if current_time - cached_time < GEO_CACHE_DURATION:
                 country = cached_country
                 city = cached_city
+
             else:
                 del geo_cache[ip]
 
-    # LOOK UP LOCATION ONLY IF NOT CACHED
-    if country == "Unknown" and city == "Unknown":
+        # CHECK GLOBAL RATE LIMIT
+        cooldown_active = current_time < geo_retry_after
+
+    # LOOK UP LOCATION ONLY IF NOT CACHED OR RATE LIMITED
+    if (
+        country == "Unknown"
+        and city == "Unknown"
+        and not cooldown_active
+    ):
 
         try:
             response = requests.get(
@@ -231,28 +249,63 @@ def record_visit():
                 dict(response.headers)
             )
 
-            response.raise_for_status()
+            # HANDLE RATE LIMIT
+            if response.status_code == 429:
 
-            location = response.json()
+                retry_after = response.headers.get(
+                    "Retry-After"
+                )
 
-            if location.get("success"):
-
-                country = location.get("country") or "Unknown"
-                city = location.get("city") or "Unknown"
-
-                # CACHE SUCCESSFUL RESULT
-                with geo_cache_lock:
-                    geo_cache[ip] = (
-                        country,
-                        city,
-                        time.time()
+                try:
+                    cooldown_seconds = (
+                        max(1, int(retry_after))
+                        if retry_after
+                        else DEFAULT_COOLDOWN
                     )
 
-            else:
+                except (ValueError, TypeError):
+                    cooldown_seconds = DEFAULT_COOLDOWN
+
+                with geo_cache_lock:
+                    geo_retry_after = (
+                        time.time() + cooldown_seconds
+                    )
+
                 app.logger.warning(
-                    "Geolocation lookup failed: %s",
-                    location.get("message", "Unknown error")
+                    "IPWhois rate limit reached. "
+                    "Geolocation paused for %s seconds.",
+                    cooldown_seconds
                 )
+
+            else:
+
+                response.raise_for_status()
+
+                location = response.json()
+
+                if location.get("success"):
+
+                    country = (
+                        location.get("country") or "Unknown"
+                    )
+
+                    city = (
+                        location.get("city") or "Unknown"
+                    )
+
+                    # CACHE SUCCESSFUL RESULT
+                    with geo_cache_lock:
+                        geo_cache[ip] = (
+                            country,
+                            city,
+                            time.time()
+                        )
+
+                else:
+                    app.logger.warning(
+                        "Geolocation lookup failed: %s",
+                        location.get("message", "Unknown error")
+                    )
 
         except requests.Timeout:
             app.logger.warning(
@@ -277,6 +330,13 @@ def record_visit():
             app.logger.warning(
                 "Geolocation returned invalid JSON"
             )
+
+    elif cooldown_active:
+
+        app.logger.info(
+            "IPWhois cooldown active. "
+            "Skipping geolocation request."
+        )
 
     # DATABASE INSERT
     db = None
