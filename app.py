@@ -214,13 +214,17 @@ def record_visit():
                 location.get("message", "Unknown error")
             )
 
-    except requests.Timeout:
-        app.logger.warning("Geolocation lookup timed out")
+        except requests.RequestException as e:
+        status_code = (
+            e.response.status_code
+            if e.response is not None
+            else "No HTTP response"
+        )
 
-    except requests.RequestException as e:
         app.logger.warning(
-            "Geolocation network error: %s",
-            type(e).__name__
+            "Geolocation error: %s | HTTP status: %s",
+            type(e).__name__,
+            status_code
         )
 
     except ValueError:
