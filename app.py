@@ -18,6 +18,11 @@ import hmac
 from functools import wraps
 
 app = Flask(__name__)
+# Geolocation cache
+geo_cache = {}
+geo_cache_lock = Lock()
+
+GEO_CACHE_DURATION = 86400  # 24 hours
 
 # SESSION SECURITY
 app.secret_key = os.environ["FLASK_SECRET_KEY"]
