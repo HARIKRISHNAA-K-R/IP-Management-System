@@ -442,123 +442,122 @@
     <footer class="footer">Visitor Analytics Administration Dashboard</footer>
 </div>
 
+
 <script>
 (() => {
-    const chartCanvas = document.getElementById("activityChart");
-    const granularitySelect = document.getElementById("chartGranularity");
+    const canvas = document.getElementById("activityChart");
+    const selector = document.getElementById("chartGranularity");
     const description = document.getElementById("chartDescription");
 
-    if (!chartCanvas || !granularitySelect || typeof Chart === "undefined") {
+    if (!canvas || !selector) return;
+
+    if (typeof Chart === "undefined") {
+        description.textContent =
+            "Chart.js could not load. Check your internet connection.";
         return;
     }
 
-    const chart = new Chart(chartCanvas, {
+    // Initial chart data supplied by Flask
+    const initialActivity = {{ activity | tojson }};
+
+    const chart = new Chart(canvas, {
         type: "line",
         data: {
-            labels: [],
+            labels: initialActivity.map(item => item.label),
             datasets: [{
-                label: "Visits",
-                data: [],
+                label: "Total visits",
+                data: initialActivity.map(item => Number(item.total)),
                 borderColor: "#2563eb",
                 backgroundColor: "rgba(37, 99, 235, 0.12)",
                 borderWidth: 3,
                 fill: true,
                 tension: 0.35,
-                pointRadius: 3,
-                pointHoverRadius: 5
+                pointRadius: 4,
+                pointHoverRadius: 6
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            interaction: { intersect: false, mode: "index" },
             plugins: {
-                legend: { display: false },
-                tooltip: { displayColors: false }
+                legend: { display: false }
             },
             scales: {
                 x: {
                     grid: { display: false },
-                    ticks: { color: "#64748b", maxRotation: 0, autoSkip: true }
+                    ticks: {
+                        color: "#64748b",
+                        maxRotation: 0,
+                        autoSkip: true
+                    }
                 },
                 y: {
                     beginAtZero: true,
-                    ticks: { precision: 0, color: "#64748b" },
-                    grid: { color: "#edf2f7" }
+                    ticks: {
+                        precision: 0,
+                        color: "#64748b"
+                    },
+                    grid: {
+                        color: "#edf2f7"
+                    }
                 }
             }
         }
     });
 
-    function extractChartData(payload) {
-        // Supports common response shapes: {labels, values}, {labels, data},
-        // {activity: [{label, total}]}, or a direct array of {label, total} rows.
-        if (Array.isArray(payload)) {
-            return {
-                labels: payload.map(row => row.label ?? row.date ?? row.period ?? row.time ?? ""),
-                values: payload.map(row => Number(row.total ?? row.visits ?? row.count ?? row.value ?? 0))
-            };
-        }
-
-        const labels = payload.labels ?? payload.categories ?? [];
-        const values = payload.values ?? payload.data ?? payload.visits ?? payload.counts ?? [];
-
-        if (Array.isArray(labels) && Array.isArray(values)) {
-            return { labels, values: values.map(Number) };
-        }
-
-        const rows = payload.activity ?? payload.results ?? payload.chart_data ?? [];
-        if (Array.isArray(rows)) {
-            return {
-                labels: rows.map(row => row.label ?? row.date ?? row.period ?? row.time ?? ""),
-                values: rows.map(row => Number(row.total ?? row.visits ?? row.count ?? row.value ?? 0))
-            };
-        }
-
-        return { labels: [], values: [] };
-    }
-
-    async function refreshChart() {
+    async function updateChart() {
         const params = new URLSearchParams({
             period: {{ period | tojson }},
             website_id: {{ website_id | tojson }},
-            granularity: granularitySelect.value
+            granularity: selector.value
         });
 
+        description.textContent = "Updating visitor activity...";
+
         try {
-            const response = await fetch(`/dashboard/activity?${params.toString()}`, {
-                method: "GET",
-                headers: { "Accept": "application/json" },
-                credentials: "same-origin",
-                cache: "no-store"
-            });
+            const response = await fetch(
+                "/dashboard/activity?" + params.toString(),
+                {
+                    credentials: "same-origin",
+                    cache: "no-store"
+                }
+            );
 
             if (!response.ok) {
-                throw new Error(`Chart request failed (${response.status})`);
+                throw new Error("Server returned status " + response.status);
             }
 
-            const payload = await response.json();
-            const result = extractChartData(payload);
+            const result = await response.json();
 
-            chart.data.labels = result.labels;
-            chart.data.datasets[0].data = result.values;
+            if (result.error) {
+                throw new Error(result.error);
+            }
+
+            // Match the exact Flask response structure
+            const rows = result.activity || [];
+
+            chart.data.labels = rows.map(item => item.label);
+            chart.data.datasets[0].data =
+                rows.map(item => Number(item.total));
+
             chart.update();
 
-            const viewNames = {
-                hourly: "Hourly visitor activity",
-                daily: "Daily visitor activity",
-                monthly: "Monthly visitor activity"
-            };
-            description.textContent = `${viewNames[granularitySelect.value]} across the selected websites.`;
+            description.textContent = rows.length
+                ? result.chart_label + " across the selected websites."
+                : "No visitor activity found for these filters.";
+
         } catch (error) {
-            console.error("Unable to refresh visitor activity chart:", error);
-            description.textContent = "Could not load chart data. Please refresh the page.";
+            console.error("Chart error:", error);
+            description.textContent =
+                "Unable to load chart: " + error.message;
         }
     }
 
-    granularitySelect.addEventListener("change", refreshChart);
-    refreshChart();
-    window.setInterval(refreshChart, 60000);
+    selector.addEventListener("change", updateChart);
+
+    // Refresh every 60 seconds
+    updateChart();
+    setInterval(updateChart, 60000);
 })();
 </script>
 </body>
