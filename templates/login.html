@@ -1,61 +1,385 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin Login</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Login | IP Management System</title>
+
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
             font-family: Arial, sans-serif;
-            background: #f1f5f9;
-            display: grid;
-            place-items: center;
+            background: #f5f7fb;
+            color: #111827;
             min-height: 100vh;
-            margin: 0;
+            display: flex;
+            flex-direction: column;
         }
-        .login-box {
-            background: white;
-            padding: 30px;
-            border-radius: 12px;
-            width: min(320px, 85%);
-            box-shadow: 0 4px 20px #0002;
+
+        /* Navigation */
+
+        nav {
+            height: 76px;
+            background: #ffffff;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 7%;
         }
-        input, button {
-            box-sizing: border-box;
+
+        .logo {
+            font-size: 21px;
+            font-weight: 700;
+            color: #111827;
+            text-decoration: none;
+        }
+
+        .logo span {
+            color: #2563eb;
+        }
+
+        .back-link {
+            text-decoration: none;
+            color: #4b5563;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .back-link:hover {
+            color: #2563eb;
+        }
+
+        /* Main layout */
+
+        .main {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 45px 20px;
+        }
+
+        .login-container {
             width: 100%;
-            padding: 12px;
-            margin: 9px 0;
+            max-width: 440px;
         }
-        button {
-            background: #2563eb;
-            color: white;
-            border: 0;
-            border-radius: 5px;
+
+        .login-box {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 16px;
+            padding: 42px;
+            box-shadow: 0 10px 35px rgba(15, 23, 42, 0.05);
+        }
+
+        .icon-box {
+            width: 52px;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #eff6ff;
+            color: #2563eb;
+            border-radius: 12px;
+            font-size: 24px;
+            margin-bottom: 25px;
+        }
+
+        .login-box h1 {
+            font-size: 27px;
+            letter-spacing: -0.6px;
+            margin-bottom: 10px;
+            color: #111827;
+        }
+
+        .subtitle {
+            color: #6b7280;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 30px;
+        }
+
+        /* Form */
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 9px;
+        }
+
+        input {
+            width: 100%;
+            height: 46px;
+            padding: 0 13px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            background: #ffffff;
+            color: #111827;
+            outline: none;
+            transition: 0.2s;
+        }
+
+        input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
+        }
+
+        input::placeholder {
+            color: #9ca3af;
+        }
+
+        .password-wrapper {
+            position: relative;
+        }
+
+        .password-wrapper input {
+            padding-right: 65px;
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: none;
+            color: #2563eb;
+            font-size: 12px;
+            font-weight: 700;
             cursor: pointer;
+            width: auto;
+            padding: 5px;
         }
-        .error { color: #b91c1c; }
+
+        /* Error message */
+
+        .error {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        /* Submit button */
+
+        .login-button {
+            width: 100%;
+            height: 47px;
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 5px;
+            transition: 0.2s;
+        }
+
+        .login-button:hover {
+            background: #1d4ed8;
+        }
+
+        .login-button:focus-visible,
+        .toggle-password:focus-visible,
+        .back-link:focus-visible {
+            outline: 3px solid #93c5fd;
+            outline-offset: 3px;
+        }
+
+        .security-note {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: #6b7280;
+            font-size: 12px;
+        }
+
+        .security-note span {
+            color: #059669;
+        }
+
+        /* Footer */
+
+        footer {
+            text-align: center;
+            padding: 23px;
+            color: #9ca3af;
+            font-size: 12px;
+            background: #ffffff;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        /* Mobile */
+
+        @media(max-width: 500px) {
+            nav {
+                padding: 0 5%;
+            }
+
+            .logo {
+                font-size: 18px;
+            }
+
+            .login-box {
+                padding: 30px 23px;
+            }
+
+            .login-box h1 {
+                font-size: 24px;
+            }
+        }
     </style>
 </head>
+
 <body>
-    <div class="login-box">
-        <h2>Admin Login</h2>
 
-        {% if error %}
-            <p class="error">{{ error }}</p>
-        {% endif %}
+    <nav>
+        <a href="/" class="logo">
+            IP<span>Manage</span>
+        </a>
 
-        <form method="POST">
-            <input type="hidden" name="csrf_token"
-                   value="{{ csrf_token }}">
+        <a href="/" class="back-link">
+            ← Back to Home
+        </a>
+    </nav>
 
-            <input type="text" name="username"
-                   placeholder="Username" required>
+    <main class="main">
 
-            <input type="password" name="password"
-                   placeholder="Password" required>
+        <div class="login-container">
 
-            <button type="submit">Login</button>
-        </form>
-    </div>
+            <div class="login-box">
+
+                <div class="icon-box">
+                    ♙
+                </div>
+
+                <h1>Welcome Back</h1>
+
+                <p class="subtitle">
+                    Sign in to your administrator account
+                    to access the centralized visitor analytics dashboard.
+                </p>
+
+                {% if error %}
+                    <div class="error" role="alert">
+                        {{ error }}
+                    </div>
+                {% endif %}
+
+                <form method="POST">
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token }}">
+
+                    <div class="form-group">
+                        <label for="username">Username</label>
+
+                        <input
+                            type="text"
+                            id="username"
+                            name="username"
+                            placeholder="Enter your username"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Password</label>
+
+                        <div class="password-wrapper">
+
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                placeholder="Enter your password"
+                                autocomplete="current-password"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                class="toggle-password"
+                                id="togglePassword"
+                                aria-label="Show password"
+                                aria-pressed="false"
+                            >
+                                Show
+                            </button>
+
+                        </div>
+                    </div>
+
+                    <button type="submit" class="login-button">
+                        Sign In to Dashboard →
+                    </button>
+
+                </form>
+
+                <div class="security-note">
+                    <span>●</span>
+                    Secure Administrator Access
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <footer>
+        © 2026 IP Management System | Centralized Visitor Analytics
+    </footer>
+
+    <script>
+        const password = document.getElementById("password");
+        const toggle = document.getElementById("togglePassword");
+
+        toggle.addEventListener("click", function () {
+
+            const isHidden = password.type === "password";
+
+            password.type = isHidden ? "text" : "password";
+
+            toggle.textContent = isHidden ? "Hide" : "Show";
+
+            toggle.setAttribute(
+                "aria-label",
+                isHidden ? "Hide password" : "Show password"
+            );
+
+            toggle.setAttribute(
+                "aria-pressed",
+                String(isHidden)
+            );
+        });
+    </script>
+
 </body>
 </html>
