@@ -437,6 +437,47 @@ def get_dashboard_filters():
     }
 
 
+# DEFAULT CHART MODE
+def get_default_granularity(period):
+
+    return {
+        "today": "hourly",
+        "7d": "daily",
+        "30d": "daily",
+        "all": "monthly"
+    }[period]
+
+
+# VISITOR ACTIVITY CHART DATA
+def get_activity_chart(cursor, where_sql, params, granularity):
+
+    formats = {
+        "hourly": ("%Y-%m-%d %H:00", "Hourly visits"),
+        "daily": ("%Y-%m-%d", "Daily visits"),
+        "monthly": ("%Y-%m", "Monthly visits")
+    }
+
+    if granularity not in formats:
+        raise ValueError("Invalid chart mode")
+
+    date_format, chart_label = formats[granularity]
+
+    cursor.execute(
+        f"""
+        SELECT
+            DATE_FORMAT(v.visit_time, '{date_format}') AS label,
+            COUNT(*) AS total
+        FROM visitors v
+        {where_sql}
+        GROUP BY label
+        ORDER BY label ASC
+        """,
+        params
+    )
+
+    return cursor.fetchall(), chart_label
+
+
 # ANALYTICS BREAKDOWN
 def get_breakdown(cursor, field, where_sql, params):
 
@@ -491,6 +532,14 @@ def dashboard():
 
         date_conditions = filters["date_conditions"]
         date_params = filters["date_params"]
+
+        granularity = request.args.get(
+            "granularity",
+            get_default_granularity(period)
+        )
+
+        if granularity not in ("hourly", "daily", "monthly"):
+            raise ValueError("Invalid chart mode")
 
         db = get_db_connection()
         cursor = db.cursor(dictionary=True)
@@ -571,27 +620,12 @@ def dashboard():
         visitors = cursor.fetchall()
 
         # VISIT ACTIVITY CHART
-        if period == "all":
-            chart_label = "Monthly visits"
-            date_format = "%Y-%m"
-        else:
-            chart_label = "Daily visits"
-            date_format = "%Y-%m-%d"
-
-        cursor.execute(
-            f"""
-            SELECT
-                DATE_FORMAT(v.visit_time, '{date_format}') AS label,
-                COUNT(*) AS total
-            FROM visitors v
-            {where_sql}
-            GROUP BY label
-            ORDER BY label ASC
-            """,
-            params
+        activity, chart_label = get_activity_chart(
+            cursor,
+            where_sql,
+            params,
+            granularity
         )
-
-        activity = cursor.fetchall()
 
         # COUNTRY, DEVICE AND BROWSER BREAKDOWNS
         country_stats = get_breakdown(
@@ -618,6 +652,7 @@ def dashboard():
             browser_stats=browser_stats,
             period=period,
             website_id=website_id,
+            granularity=granularity,
             csrf_token=get_csrf_token()
         )
 
@@ -630,6 +665,61 @@ def dashboard():
         app.logger.exception("Dashboard database error")
 
         return "Dashboard database error. Check Render logs.", 500
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if db and db.is_connected():
+            db.close()
+
+
+# AUTOMATIC CHART DATA REFRESH
+@app.route("/dashboard/activity")
+@login_required
+def dashboard_activity():
+
+    db = None
+    cursor = None
+
+    try:
+        filters = get_dashboard_filters()
+
+        period = filters["period"]
+
+        granularity = request.args.get(
+            "granularity",
+            get_default_granularity(period)
+        )
+
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        activity, chart_label = get_activity_chart(
+            cursor,
+            filters["where_sql"],
+            filters["params"],
+            granularity
+        )
+
+        return jsonify({
+            "activity": activity,
+            "chart_label": chart_label,
+            "granularity": granularity
+        })
+
+    except ValueError as e:
+
+        return jsonify({"error": str(e)}), 400
+
+    except Error:
+
+        app.logger.exception("Activity chart database error")
+
+        return jsonify({
+            "error": "Could not load chart data"
+        }), 500
 
     finally:
 
