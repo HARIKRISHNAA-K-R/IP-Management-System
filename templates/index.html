@@ -1,49 +1,146 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IP Management System</title>
 
     <style>
-
-        body{
-            font-family: Arial;
-            text-align:center;
-            margin-top:100px;
-            background:#f4f4f4;
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
 
-        h1{
-            color:#333;
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f7fb;
+            color: #1f2937;
+            min-height: 100vh;
         }
 
-        button{
-            padding:12px 20px;
-            font-size:16px;
-            border:none;
-            background:#333;
-            color:white;
-            border-radius:5px;
-            cursor:pointer;
+        header {
+            background: #ffffff;
+            padding: 22px 7%;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
-        a{
-            text-decoration:none;
+        header h2 {
+            font-size: 21px;
+            color: #111827;
         }
 
+        .main {
+            max-width: 950px;
+            margin: 90px auto;
+            padding: 20px;
+        }
+
+        .welcome-card {
+            background: #ffffff;
+            padding: 65px 30px;
+            border-radius: 16px;
+            text-align: center;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.04);
+        }
+
+        .welcome-card h1 {
+            font-size: 34px;
+            margin-bottom: 16px;
+            color: #111827;
+        }
+
+        .welcome-card p {
+            color: #6b7280;
+            font-size: 16px;
+            line-height: 1.7;
+            margin-bottom: 30px;
+        }
+
+        .status {
+            display: inline-block;
+            background: #ecfdf5;
+            color: #047857;
+            padding: 9px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            margin-bottom: 25px;
+        }
+
+        .button {
+            display: inline-block;
+            background: #2563eb;
+            color: white;
+            padding: 13px 24px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 15px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        .button:hover {
+            background: #1d4ed8;
+        }
+
+        footer {
+            text-align: center;
+            color: #9ca3af;
+            padding: 25px;
+            font-size: 13px;
+        }
+
+        @media(max-width: 600px) {
+            .main {
+                margin: 45px auto;
+            }
+
+            .welcome-card {
+                padding: 45px 20px;
+            }
+
+            .welcome-card h1 {
+                font-size: 27px;
+            }
+        }
     </style>
 </head>
 
 <body>
 
-    <h1>Welcome to My Website</h1>
+    <header>
+        <h2>IP Management System</h2>
+    </header>
 
-    <p>Your visit has been recorded successfully.</p>
+    <main class="main">
+        <section class="welcome-card">
 
-    <a href="/dashboard">
-        <button>
-            Open Dashboard
-        </button>
-    </a>
+            <div class="status">
+                ● Visitor Tracking Active
+            </div>
+
+            <h1>Welcome to My Website</h1>
+
+            <p>
+                Your visit has been recorded successfully.
+                Our centralized visitor analytics system helps
+                monitor website traffic and visitor activity.
+            </p>
+
+            <a href="/dashboard" class="button">
+                Open Dashboard →
+            </a>
+
+        </section>
+    </main>
+
+    <footer>
+        IP Management System | Visitor Analytics Platform
+    </footer>
 
 </body>
 </html>
