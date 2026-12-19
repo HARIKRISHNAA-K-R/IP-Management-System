@@ -22,12 +22,11 @@ app = Flask(__name__)
 # GEOLOCATION CACHE
 geo_cache = {}
 geo_cache_lock = Lock()
-
 GEO_CACHE_DURATION = 86400  # 24 hours
 
-# GLOBAL IPWHOIS RATE-LIMIT COOLDOWN
+# IPGEOLOCATION RATE-LIMIT COOLDOWN
 geo_retry_after = 0
-DEFAULT_COOLDOWN = 86400  # 24 hours if Retry-After is missing
+DEFAULT_COOLDOWN = 86400
 
 
 # SESSION SECURITY
@@ -58,9 +57,7 @@ def login_required(function):
     def wrapper(*args, **kwargs):
         if not session.get("admin_logged_in"):
             return redirect(url_for("login"))
-
         return function(*args, **kwargs)
-
     return wrapper
 
 
@@ -68,7 +65,6 @@ def login_required(function):
 def get_csrf_token():
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_urlsafe(32)
-
     return session["csrf_token"]
 
 
@@ -92,9 +88,7 @@ def login():
 
         submitted_token = request.form.get("csrf_token", "")
 
-        if not hmac.compare_digest(
-            submitted_token, csrf_token
-        ):
+        if not hmac.compare_digest(submitted_token, csrf_token):
             return "Invalid request. Please refresh the page.", 400
 
         username = request.form.get("username", "")
@@ -103,13 +97,8 @@ def login():
         correct_username = os.environ.get("ADMIN_USERNAME", "")
         correct_password = os.environ.get("ADMIN_PASSWORD", "")
 
-        username_ok = hmac.compare_digest(
-            username, correct_username
-        )
-
-        password_ok = hmac.compare_digest(
-            password, correct_password
-        )
+        username_ok = hmac.compare_digest(username, correct_username)
+        password_ok = hmac.compare_digest(password, correct_password)
 
         if (
             correct_username
@@ -120,7 +109,6 @@ def login():
             session.clear()
             session["admin_logged_in"] = True
             session["csrf_token"] = secrets.token_urlsafe(32)
-
             return redirect(url_for("dashboard"))
 
         error = "Incorrect username or password."
@@ -146,7 +134,6 @@ def logout():
         return "Invalid request.", 400
 
     session.clear()
-
     return redirect(url_for("login"))
 
 
@@ -164,8 +151,7 @@ def record_visit():
         return jsonify({"error": "API not configured"}), 503
 
     if not hmac.compare_digest(
-        provided_secret,
-        f"Bearer {expected_secret}"
+        provided_secret, f"Bearer {expected_secret}"
     ):
         return jsonify({"error": "Unauthorized"}), 401
 
@@ -177,9 +163,7 @@ def record_visit():
         return jsonify({"error": "Invalid website"}), 400
 
     # BROWSER INFORMATION
-    user_agent = parse(
-        request.headers.get("User-Agent", "")
-    )
+    user_agent = parse(request.headers.get("User-Agent", ""))
 
     browser = user_agent.browser.family
     operating_system = user_agent.os.family
@@ -194,23 +178,19 @@ def record_visit():
         device = "Other"
 
     # VALIDATE VISITOR IP
-    forwarded_ip = request.headers.get(
-        "X-Visitor-IP", ""
-    ).strip()
+    forwarded_ip = request.headers.get("X-Visitor-IP", "").strip()
 
     try:
         ip = str(ipaddress.ip_address(forwarded_ip))
-
     except ValueError:
         return jsonify({"error": "Invalid visitor IP"}), 400
 
     # GEOLOCATION
     country = "Unknown"
     city = "Unknown"
-
     current_time = time.time()
 
-    # CHECK CACHE
+    # CHECK CACHE AND COOLDOWN
     with geo_cache_lock:
 
         cached_location = geo_cache.get(ip)
@@ -222,14 +202,12 @@ def record_visit():
             if current_time - cached_time < GEO_CACHE_DURATION:
                 country = cached_country
                 city = cached_city
-
             else:
                 del geo_cache[ip]
 
-        # CHECK GLOBAL RATE LIMIT
         cooldown_active = current_time < geo_retry_after
 
-    # LOOK UP LOCATION ONLY IF NOT CACHED OR RATE LIMITED
+    # IPGEOLOCATION LOOKUP
     if (
         country == "Unknown"
         and city == "Unknown"
@@ -237,79 +215,76 @@ def record_visit():
     ):
 
         try:
-            response = requests.get(
-                f"https://ipwho.is/{ip}",
-                timeout=5
-            )
+            api_key = os.environ.get("IPGEOLOCATION_API_KEY", "")
 
-            # DIAGNOSTIC LOGGING
-            app.logger.warning(
-                "IPWhois status: %s | Headers: %s",
-                response.status_code,
-                dict(response.headers)
-            )
-
-            # HANDLE RATE LIMIT
-            if response.status_code == 429:
-
-                retry_after = response.headers.get(
-                    "Retry-After"
+            if not api_key:
+                app.logger.error(
+                    "IPGeolocation API key is missing"
                 )
-
-                try:
-                    cooldown_seconds = (
-                        max(1, int(retry_after))
-                        if retry_after
-                        else DEFAULT_COOLDOWN
-                    )
-
-                except (ValueError, TypeError):
-                    cooldown_seconds = DEFAULT_COOLDOWN
-
-                with geo_cache_lock:
-                    geo_retry_after = (
-                        time.time() + cooldown_seconds
-                    )
+            else:
+                response = requests.get(
+                    "https://api.ipgeolocation.io/v3/ipgeo",
+                    params={
+                        "apiKey": api_key,
+                        "ip": ip,
+                        "fields": "location.country_name,location.city"
+                    },
+                    timeout=10
+                )
 
                 app.logger.warning(
-                    "IPWhois rate limit reached. "
-                    "Geolocation paused for %s seconds.",
-                    cooldown_seconds
+                    "IPGeolocation status: %s",
+                    response.status_code
                 )
 
-            else:
+                # HANDLE RATE LIMIT
+                if response.status_code == 429:
 
-                response.raise_for_status()
+                    retry_after = response.headers.get("Retry-After")
 
-                location = response.json()
+                    try:
+                        cooldown_seconds = (
+                            max(1, int(retry_after))
+                            if retry_after
+                            else DEFAULT_COOLDOWN
+                        )
+                    except (ValueError, TypeError):
+                        cooldown_seconds = DEFAULT_COOLDOWN
 
-                if location.get("success"):
-
-                    country = (
-                        location.get("country") or "Unknown"
-                    )
-
-                    city = (
-                        location.get("city") or "Unknown"
-                    )
-
-                    # CACHE SUCCESSFUL RESULT
                     with geo_cache_lock:
-                        geo_cache[ip] = (
-                            country,
-                            city,
-                            time.time()
+                        geo_retry_after = (
+                            time.time() + cooldown_seconds
                         )
 
-                else:
                     app.logger.warning(
-                        "Geolocation lookup failed: %s",
-                        location.get("message", "Unknown error")
+                        "IPGeolocation rate limit reached. "
+                        "Paused for %s seconds.",
+                        cooldown_seconds
                     )
+
+                else:
+
+                    response.raise_for_status()
+                    location_data = response.json()
+
+                    location = location_data.get("location") or {}
+
+                    country = location.get("country_name") or "Unknown"
+                    city = location.get("city") or "Unknown"
+
+                    # CACHE SUCCESSFUL RESULT
+                    if country != "Unknown" or city != "Unknown":
+
+                        with geo_cache_lock:
+                            geo_cache[ip] = (
+                                country,
+                                city,
+                                time.time()
+                            )
 
         except requests.Timeout:
             app.logger.warning(
-                "Geolocation lookup timed out"
+                "IPGeolocation request timed out"
             )
 
         except requests.RequestException as e:
@@ -321,20 +296,20 @@ def record_visit():
             )
 
             app.logger.warning(
-                "Geolocation error: %s | HTTP status: %s",
+                "IPGeolocation error: %s | HTTP status: %s",
                 type(e).__name__,
                 status_code
             )
 
         except ValueError:
             app.logger.warning(
-                "Geolocation returned invalid JSON"
+                "IPGeolocation returned invalid JSON"
             )
 
     elif cooldown_active:
 
         app.logger.warning(
-            "IPWhois cooldown active. "
+            "IPGeolocation cooldown active. "
             "Skipping geolocation request."
         )
 
@@ -381,9 +356,7 @@ def record_visit():
 
     except Error:
 
-        app.logger.exception(
-            "Database insert failed"
-        )
+        app.logger.exception("Database insert failed")
 
         return jsonify({
             "error": "Database error"
@@ -450,9 +423,7 @@ def dashboard():
 
     except Error:
 
-        app.logger.exception(
-            "Dashboard database error"
-        )
+        app.logger.exception("Dashboard database error")
 
         return "Dashboard database error. Check Render logs.", 500
 
@@ -470,9 +441,7 @@ def dashboard():
 @login_required
 def export_csv():
 
-    website_id = request.args.get(
-        "website_id", type=int
-    )
+    website_id = request.args.get("website_id", type=int)
 
     if website_id not in (None, 1, 2):
         return "Invalid website ID", 400
@@ -497,19 +466,10 @@ def export_csv():
 
         query += " ORDER BY v.id DESC"
 
-        df = pd.read_sql(
-            query,
-            db,
-            params=params
-        )
+        df = pd.read_sql(query, db, params=params)
 
         output = io.BytesIO()
-
-        df.to_csv(
-            output,
-            index=False
-        )
-
+        df.to_csv(output, index=False)
         output.seek(0)
 
         return send_file(
@@ -521,9 +481,7 @@ def export_csv():
 
     except Exception:
 
-        app.logger.exception(
-            "CSV export failed"
-        )
+        app.logger.exception("CSV export failed")
 
         return "Export failed. Check Render logs.", 500
 
