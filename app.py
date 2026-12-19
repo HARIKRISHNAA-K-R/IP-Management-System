@@ -18,11 +18,12 @@ import hmac
 from functools import wraps
 
 app = Flask(__name__)
-# Geolocation cache
+
+# GEOLOCATION CACHE
 geo_cache = {}
 geo_cache_lock = Lock()
-
 GEO_CACHE_DURATION = 86400  # 24 hours
+
 
 # SESSION SECURITY
 app.secret_key = os.environ["FLASK_SECRET_KEY"]
@@ -197,67 +198,78 @@ def record_visit():
         return jsonify({"error": "Invalid visitor IP"}), 400
 
     # GEOLOCATION
-country = "Unknown"
-city = "Unknown"
+    country = "Unknown"
+    city = "Unknown"
 
-current_time = time.time()
+    current_time = time.time()
 
-with geo_cache_lock:
-    cached_location = geo_cache.get(ip)
+    with geo_cache_lock:
+        cached_location = geo_cache.get(ip)
 
-    if cached_location:
-        cached_country, cached_city, cached_time = cached_location
+        if cached_location:
+            cached_country, cached_city, cached_time = cached_location
 
-        if current_time - cached_time < GEO_CACHE_DURATION:
-            country = cached_country
-            city = cached_city
-        else:
-            del geo_cache[ip]
+            if current_time - cached_time < GEO_CACHE_DURATION:
+                country = cached_country
+                city = cached_city
+            else:
+                del geo_cache[ip]
 
-if country == "Unknown" and city == "Unknown":
-    try:
-        response = requests.get(
-            f"https://ipwho.is/{ip}",
-            timeout=5
-        )
-        response.raise_for_status()
+    # LOOK UP LOCATION ONLY IF NOT CACHED
+    if country == "Unknown" and city == "Unknown":
 
-        location = response.json()
-
-        if location.get("success"):
-            country = location.get("country") or "Unknown"
-            city = location.get("city") or "Unknown"
-
-            with geo_cache_lock:
-                geo_cache[ip] = (
-                    country,
-                    city,
-                    time.time()
-                )
-        else:
-            app.logger.warning(
-                "Geolocation lookup failed: %s",
-                location.get("message", "Unknown error")
+        try:
+            response = requests.get(
+                f"https://ipwho.is/{ip}",
+                timeout=5
             )
 
-    except requests.Timeout:
-        app.logger.warning("Geolocation lookup timed out")
+            response.raise_for_status()
 
-    except requests.RequestException as e:
-        status_code = (
-            e.response.status_code
-            if e.response is not None
-            else "No HTTP response"
-        )
+            location = response.json()
 
-        app.logger.warning(
-            "Geolocation error: %s | HTTP status: %s",
-            type(e).__name__,
-            status_code
-        )
+            if location.get("success"):
 
-    except ValueError:
-        app.logger.warning("Geolocation returned invalid JSON")
+                country = location.get("country") or "Unknown"
+                city = location.get("city") or "Unknown"
+
+                # CACHE SUCCESSFUL RESULT
+                with geo_cache_lock:
+                    geo_cache[ip] = (
+                        country,
+                        city,
+                        time.time()
+                    )
+
+            else:
+                app.logger.warning(
+                    "Geolocation lookup failed: %s",
+                    location.get("message", "Unknown error")
+                )
+
+        except requests.Timeout:
+            app.logger.warning(
+                "Geolocation lookup timed out"
+            )
+
+        except requests.RequestException as e:
+
+            status_code = (
+                e.response.status_code
+                if e.response is not None
+                else "No HTTP response"
+            )
+
+            app.logger.warning(
+                "Geolocation error: %s | HTTP status: %s",
+                type(e).__name__,
+                status_code
+            )
+
+        except ValueError:
+            app.logger.warning(
+                "Geolocation returned invalid JSON"
+            )
 
     # DATABASE INSERT
     db = None
@@ -301,6 +313,7 @@ if country == "Unknown" and city == "Unknown":
         }), 201
 
     except Error:
+
         app.logger.exception(
             "Database insert failed"
         )
@@ -310,6 +323,7 @@ if country == "Unknown" and city == "Unknown":
         }), 500
 
     finally:
+
         if cursor:
             cursor.close()
 
@@ -368,6 +382,7 @@ def dashboard():
         )
 
     except Error:
+
         app.logger.exception(
             "Dashboard database error"
         )
@@ -375,6 +390,7 @@ def dashboard():
         return "Dashboard database error. Check Render logs.", 500
 
     finally:
+
         if cursor:
             cursor.close()
 
@@ -437,6 +453,7 @@ def export_csv():
         )
 
     except Exception:
+
         app.logger.exception(
             "CSV export failed"
         )
@@ -444,6 +461,7 @@ def export_csv():
         return "Export failed. Check Render logs.", 500
 
     finally:
+
         if db and db.is_connected():
             db.close()
 
