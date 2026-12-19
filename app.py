@@ -224,6 +224,13 @@ def record_visit():
                 timeout=5
             )
 
+            # DIAGNOSTIC LOGGING
+            app.logger.warning(
+                "IPWhois status: %s | Headers: %s",
+                response.status_code,
+                dict(response.headers)
+            )
+
             response.raise_for_status()
 
             location = response.json()
