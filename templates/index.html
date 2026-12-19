@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IP Management System</title>
+
+    <title>IP Management System | Analytics</title>
 
     <style>
         * {
@@ -15,96 +16,351 @@
         body {
             font-family: Arial, sans-serif;
             background: #f5f7fb;
-            color: #1f2937;
-            min-height: 100vh;
+            color: #111827;
         }
 
-        header {
+        /* Navigation */
+
+        nav {
+            height: 76px;
             background: #ffffff;
-            padding: 22px 7%;
             border-bottom: 1px solid #e5e7eb;
             display: flex;
-            justify-content: space-between;
             align-items: center;
+            justify-content: space-between;
+            padding: 0 7%;
         }
 
-        header h2 {
+        .logo {
             font-size: 21px;
+            font-weight: 700;
             color: #111827;
+            letter-spacing: -0.5px;
         }
 
-        .main {
-            max-width: 950px;
-            margin: 90px auto;
-            padding: 20px;
+        .logo span {
+            color: #2563eb;
         }
 
-        .welcome-card {
-            background: #ffffff;
-            padding: 65px 30px;
-            border-radius: 16px;
-            text-align: center;
-            border: 1px solid #e5e7eb;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.04);
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 25px;
         }
 
-        .welcome-card h1 {
-            font-size: 34px;
-            margin-bottom: 16px;
-            color: #111827;
+        .nav-link {
+            text-decoration: none;
+            color: #4b5563;
+            font-size: 14px;
+            font-weight: 600;
         }
 
-        .welcome-card p {
-            color: #6b7280;
-            font-size: 16px;
-            line-height: 1.7;
-            margin-bottom: 30px;
-        }
-
-        .status {
-            display: inline-block;
-            background: #ecfdf5;
-            color: #047857;
-            padding: 9px 16px;
-            border-radius: 20px;
-            font-size: 13px;
-            margin-bottom: 25px;
-        }
-
-        .button {
-            display: inline-block;
+        .nav-button {
             background: #2563eb;
             color: white;
-            padding: 13px 24px;
+            padding: 11px 19px;
             border-radius: 8px;
             text-decoration: none;
-            font-size: 15px;
-            font-weight: bold;
-            transition: 0.2s;
+            font-size: 14px;
+            font-weight: 600;
         }
 
-        .button:hover {
+        .nav-button:hover {
             background: #1d4ed8;
         }
 
-        footer {
-            text-align: center;
-            color: #9ca3af;
-            padding: 25px;
-            font-size: 13px;
+        /* Hero section */
+
+        .hero {
+            max-width: 1150px;
+            margin: auto;
+            padding: 100px 25px 85px;
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            align-items: center;
+            gap: 55px;
         }
 
-        @media(max-width: 600px) {
-            .main {
-                margin: 45px auto;
+        .tag {
+            display: inline-block;
+            background: #eff6ff;
+            color: #2563eb;
+            border: 1px solid #dbeafe;
+            padding: 8px 13px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 24px;
+        }
+
+        .hero h1 {
+            font-size: 48px;
+            line-height: 1.15;
+            letter-spacing: -1.8px;
+            color: #111827;
+            margin-bottom: 22px;
+        }
+
+        .hero h1 span {
+            color: #2563eb;
+        }
+
+        .hero p {
+            color: #6b7280;
+            font-size: 16px;
+            line-height: 1.8;
+            max-width: 510px;
+            margin-bottom: 30px;
+        }
+
+        .hero-actions {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .primary-btn {
+            background: #2563eb;
+            color: #ffffff;
+            text-decoration: none;
+            padding: 14px 23px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            transition: 0.2s;
+        }
+
+        .primary-btn:hover {
+            background: #1d4ed8;
+        }
+
+        .secondary-btn {
+            color: #374151;
+            text-decoration: none;
+            padding: 14px 20px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            background: #ffffff;
+        }
+
+        /* Analytics preview */
+
+        .preview {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
+        }
+
+        .preview-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .preview-heading h3 {
+            font-size: 16px;
+        }
+
+        .live {
+            font-size: 11px;
+            color: #059669;
+            background: #ecfdf5;
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-weight: 700;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 13px;
+        }
+
+        .stat-card {
+            background: #f8fafc;
+            border: 1px solid #eef0f4;
+            border-radius: 10px;
+            padding: 19px;
+        }
+
+        .stat-card small {
+            display: block;
+            color: #6b7280;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .stat-card strong {
+            font-size: 25px;
+            color: #111827;
+        }
+
+        .chart-title {
+            margin-top: 27px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #374151;
+        }
+
+        .chart {
+            height: 105px;
+            margin-top: 18px;
+            display: flex;
+            align-items: end;
+            gap: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 0 8px;
+        }
+
+        .bar {
+            flex: 1;
+            background: #bfdbfe;
+            border-radius: 5px 5px 0 0;
+        }
+
+        .bar:nth-child(2),
+        .bar:nth-child(5) {
+            background: #93c5fd;
+        }
+
+        .bar:nth-child(3),
+        .bar:nth-child(7) {
+            background: #60a5fa;
+        }
+
+        .bar:nth-child(4) {
+            background: #2563eb;
+        }
+
+        /* Features */
+
+        .features {
+            background: #ffffff;
+            padding: 75px 7%;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .section-heading {
+            text-align: center;
+            margin-bottom: 42px;
+        }
+
+        .section-heading h2 {
+            font-size: 29px;
+            color: #111827;
+            margin-bottom: 12px;
+        }
+
+        .section-heading p {
+            color: #6b7280;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .feature-grid {
+            max-width: 1150px;
+            margin: auto;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 22px;
+        }
+
+        .feature-card {
+            padding: 26px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            background: #ffffff;
+        }
+
+        .feature-icon {
+            width: 43px;
+            height: 43px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: #eff6ff;
+            color: #2563eb;
+            font-size: 20px;
+            margin-bottom: 19px;
+        }
+
+        .feature-card h3 {
+            font-size: 16px;
+            margin-bottom: 11px;
+        }
+
+        .feature-card p {
+            color: #6b7280;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        /* Footer */
+
+        footer {
+            background: #ffffff;
+            border-top: 1px solid #e5e7eb;
+            padding: 25px 7%;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            color: #9ca3af;
+            font-size: 12px;
+        }
+
+        @media(max-width: 800px) {
+            .hero {
+                grid-template-columns: 1fr;
+                padding-top: 65px;
+                gap: 40px;
             }
 
-            .welcome-card {
-                padding: 45px 20px;
+            .hero h1 {
+                font-size: 39px;
             }
 
-            .welcome-card h1 {
-                font-size: 27px;
+            .feature-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media(max-width: 500px) {
+            nav {
+                padding: 0 5%;
+            }
+
+            .logo {
+                font-size: 17px;
+            }
+
+            .nav-link {
+                display: none;
+            }
+
+            .nav-button {
+                padding: 10px 13px;
+                font-size: 12px;
+            }
+
+            .hero h1 {
+                font-size: 34px;
+            }
+
+            .preview {
+                padding: 18px;
+            }
+
+            footer {
+                flex-direction: column;
+                text-align: center;
             }
         }
     </style>
@@ -112,34 +368,145 @@
 
 <body>
 
-    <header>
-        <h2>IP Management System</h2>
-    </header>
+    <nav>
+        <div class="logo">IP<span>Manage</span></div>
 
-    <main class="main">
-        <section class="welcome-card">
+        <div class="nav-right">
+            <a href="#features" class="nav-link">Features</a>
+            <a href="/login" class="nav-button">Admin Login →</a>
+        </div>
+    </nav>
 
-            <div class="status">
-                ● Visitor Tracking Active
+    <main>
+
+        <section class="hero">
+
+            <div>
+                <div class="tag">CENTRALIZED WEB ANALYTICS PLATFORM</div>
+
+                <h1>
+                    Understand Your
+                    <span>Website Traffic.</span>
+                </h1>
+
+                <p>
+                    A centralized visitor analytics platform designed
+                    to monitor website activity, analyze visitor
+                    demographics, and gain meaningful insights from
+                    multiple websites through a unified dashboard.
+                </p>
+
+                <div class="hero-actions">
+                    <a href="/login" class="primary-btn">
+                        Access Admin Dashboard →
+                    </a>
+
+                    <a href="#features" class="secondary-btn">
+                        Explore Features
+                    </a>
+                </div>
             </div>
 
-            <h1>Welcome to My Website</h1>
+            <div class="preview">
 
-            <p>
-                Your visit has been recorded successfully.
-                Our centralized visitor analytics system helps
-                monitor website traffic and visitor activity.
-            </p>
+                <div class="preview-heading">
+                    <h3>Analytics Overview</h3>
+                    <span class="live">● SYSTEM ACTIVE</span>
+                </div>
 
-            <a href="/dashboard" class="button">
-                Open Dashboard →
-            </a>
+                <div class="stats">
+
+                    <div class="stat-card">
+                        <small>Visitor Analytics</small>
+                        <strong>24/7</strong>
+                    </div>
+
+                    <div class="stat-card">
+                        <small>Website Monitoring</small>
+                        <strong>Multi-site</strong>
+                    </div>
+
+                    <div class="stat-card">
+                        <small>Geographic Insights</small>
+                        <strong>Global</strong>
+                    </div>
+
+                    <div class="stat-card">
+                        <small>Reporting</small>
+                        <strong>CSV</strong>
+                    </div>
+
+                </div>
+
+                <div class="chart-title">
+                    Visitor Activity Visualization
+                </div>
+
+                <div class="chart">
+                    <div class="bar" style="height:35%"></div>
+                    <div class="bar" style="height:55%"></div>
+                    <div class="bar" style="height:43%"></div>
+                    <div class="bar" style="height:85%"></div>
+                    <div class="bar" style="height:65%"></div>
+                    <div class="bar" style="height:48%"></div>
+                    <div class="bar" style="height:75%"></div>
+                    <div class="bar" style="height:58%"></div>
+                </div>
+
+            </div>
 
         </section>
+
+        <section class="features" id="features">
+
+            <div class="section-heading">
+                <h2>Powerful Analytics. One Platform.</h2>
+                <p>
+                    Everything needed to monitor and understand
+                    website visitor activity.
+                </p>
+            </div>
+
+            <div class="feature-grid">
+
+                <div class="feature-card">
+                    <div class="feature-icon">◉</div>
+                    <h3>Visitor Monitoring</h3>
+                    <p>
+                        Record and analyze visitor activity with
+                        browser, operating system, device and
+                        visit information.
+                    </p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">⌖</div>
+                    <h3>Geographic Analytics</h3>
+                    <p>
+                        Understand visitor distribution through
+                        country and city-level geographic insights.
+                    </p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">▥</div>
+                    <h3>Centralized Dashboard</h3>
+                    <p>
+                        Monitor multiple websites from one
+                        administrative interface with filters,
+                        reports and data exports.
+                    </p>
+                </div>
+
+            </div>
+
+        </section>
+
     </main>
 
     <footer>
-        IP Management System | Visitor Analytics Platform
+        <span>© 2026 IP Management System</span>
+        <span>Centralized Visitor Analytics Platform</span>
     </footer>
 
 </body>
