@@ -5,7 +5,7 @@ from flask import (
 import mysql.connector
 from mysql.connector import Error
 from user_agents import parse
-from datetime import datetime
+from datetime import datetime, timedelta
 import requests
 import time
 from threading import Lock
@@ -22,7 +22,7 @@ app = Flask(__name__)
 # GEOLOCATION CACHE
 geo_cache = {}
 geo_cache_lock = Lock()
-GEO_CACHE_DURATION = 86400  # 24 hours
+GEO_CACHE_DURATION = 86400
 
 # IPGEOLOCATION RATE-LIMIT COOLDOWN
 geo_retry_after = 0
@@ -190,7 +190,6 @@ def record_visit():
     city = "Unknown"
     current_time = time.time()
 
-    # CHECK CACHE AND COOLDOWN
     with geo_cache_lock:
 
         cached_location = geo_cache.get(ip)
@@ -237,7 +236,6 @@ def record_visit():
                     response.status_code
                 )
 
-                # HANDLE RATE LIMIT
                 if response.status_code == 429:
 
                     retry_after = response.headers.get("Retry-After")
@@ -272,7 +270,6 @@ def record_visit():
                     country = location.get("country_name") or "Unknown"
                     city = location.get("city") or "Unknown"
 
-                    # CACHE SUCCESSFUL RESULT
                     if country != "Unknown" or city != "Unknown":
 
                         with geo_cache_lock:
@@ -371,6 +368,111 @@ def record_visit():
             db.close()
 
 
+# DASHBOARD FILTERS
+def get_dashboard_filters():
+
+    period = request.args.get("period", "all")
+    website_id = request.args.get("website_id", "all")
+
+    allowed_periods = ("today", "7d", "30d", "all")
+    allowed_websites = ("all", "1", "2")
+
+    if period not in allowed_periods:
+        raise ValueError("Invalid date range")
+
+    if website_id not in allowed_websites:
+        raise ValueError("Invalid website selection")
+
+    now = datetime.now()
+
+    date_conditions = []
+    date_params = []
+
+    if period == "today":
+
+        start = now.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        end = start + timedelta(days=1)
+
+        date_conditions = [
+            "v.visit_time >= %s",
+            "v.visit_time < %s"
+        ]
+        date_params = [start, end]
+
+    elif period == "7d":
+
+        start = now - timedelta(days=7)
+
+        date_conditions = ["v.visit_time >= %s"]
+        date_params = [start]
+
+    elif period == "30d":
+
+        start = now - timedelta(days=30)
+
+        date_conditions = ["v.visit_time >= %s"]
+        date_params = [start]
+
+    conditions = list(date_conditions)
+    params = list(date_params)
+
+    if website_id != "all":
+        conditions.append("v.website_id = %s")
+        params.append(int(website_id))
+
+    where_sql = (
+        " WHERE " + " AND ".join(conditions)
+        if conditions else ""
+    )
+
+    return {
+        "period": period,
+        "website_id": website_id,
+        "where_sql": where_sql,
+        "params": tuple(params),
+        "date_conditions": date_conditions,
+        "date_params": tuple(date_params)
+    }
+
+
+# ANALYTICS BREAKDOWN
+def get_breakdown(cursor, field, where_sql, params):
+
+    allowed_fields = ("country", "device", "browser")
+
+    if field not in allowed_fields:
+        raise ValueError("Invalid analytics field")
+
+    extra_condition = (
+        f"{field} IS NOT NULL "
+        f"AND {field} <> '' "
+        f"AND {field} <> 'Unknown'"
+    )
+
+    if where_sql:
+        query_where = where_sql + " AND " + extra_condition
+    else:
+        query_where = " WHERE " + extra_condition
+
+    cursor.execute(
+        f"""
+        SELECT
+            {field} AS label,
+            COUNT(*) AS total
+        FROM visitors v
+        {query_where}
+        GROUP BY {field}
+        ORDER BY total DESC
+        LIMIT 6
+        """,
+        params
+    )
+
+    return cursor.fetchall()
+
+
 # CENTRAL DASHBOARD
 @app.route("/dashboard")
 @login_required
@@ -380,11 +482,32 @@ def dashboard():
     cursor = None
 
     try:
+        filters = get_dashboard_filters()
+
+        period = filters["period"]
+        website_id = filters["website_id"]
+        where_sql = filters["where_sql"]
+        params = filters["params"]
+
+        date_conditions = filters["date_conditions"]
+        date_params = filters["date_params"]
+
         db = get_db_connection()
         cursor = db.cursor(dictionary=True)
 
+        # WEBSITE STATISTICS
+        join_conditions = ["w.website_id = v.website_id"]
+        join_conditions.extend(date_conditions)
+
+        website_where = ""
+        stats_params = list(date_params)
+
+        if website_id != "all":
+            website_where = " WHERE w.website_id = %s"
+            stats_params.append(int(website_id))
+
         cursor.execute(
-            """
+            f"""
             SELECT
                 w.website_id,
                 w.website_name,
@@ -392,34 +515,115 @@ def dashboard():
                 COUNT(DISTINCT v.ip_address) AS unique_ips
             FROM websites w
             LEFT JOIN visitors v
-                ON w.website_id = v.website_id
+                ON {" AND ".join(join_conditions)}
+            {website_where}
             GROUP BY
                 w.website_id,
                 w.website_name
             ORDER BY w.website_id
-            """
+            """,
+            tuple(stats_params)
         )
 
         stats = cursor.fetchall()
 
+        # OVERALL STATISTICS
         cursor.execute(
-            """
-            SELECT v.*, w.website_name
+            f"""
+            SELECT
+                COUNT(*) AS total_visits,
+                COUNT(DISTINCT v.ip_address) AS unique_visitors,
+                COUNT(DISTINCT CASE
+                    WHEN v.country IS NOT NULL
+                    AND v.country <> ''
+                    AND v.country <> 'Unknown'
+                    THEN v.country
+                END) AS total_countries,
+                COUNT(DISTINCT CASE
+                    WHEN v.device IS NOT NULL
+                    AND v.device <> ''
+                    AND v.device <> 'Unknown'
+                    THEN v.device
+                END) AS total_devices
+            FROM visitors v
+            {where_sql}
+            """,
+            params
+        )
+
+        totals = cursor.fetchone()
+
+        # VISITOR RECORDS
+        cursor.execute(
+            f"""
+            SELECT
+                v.*,
+                w.website_name
             FROM visitors v
             JOIN websites w
                 ON v.website_id = w.website_id
+            {where_sql}
             ORDER BY v.id DESC
-            """
+            """,
+            params
         )
 
         visitors = cursor.fetchall()
+
+        # VISIT ACTIVITY CHART
+        if period == "all":
+            chart_label = "Monthly visits"
+            date_format = "%Y-%m"
+        else:
+            chart_label = "Daily visits"
+            date_format = "%Y-%m-%d"
+
+        cursor.execute(
+            f"""
+            SELECT
+                DATE_FORMAT(v.visit_time, '{date_format}') AS label,
+                COUNT(*) AS total
+            FROM visitors v
+            {where_sql}
+            GROUP BY label
+            ORDER BY label ASC
+            """,
+            params
+        )
+
+        activity = cursor.fetchall()
+
+        # COUNTRY, DEVICE AND BROWSER BREAKDOWNS
+        country_stats = get_breakdown(
+            cursor, "country", where_sql, params
+        )
+
+        device_stats = get_breakdown(
+            cursor, "device", where_sql, params
+        )
+
+        browser_stats = get_breakdown(
+            cursor, "browser", where_sql, params
+        )
 
         return render_template(
             "dashboard.html",
             stats=stats,
             visitors=visitors,
+            totals=totals,
+            activity=activity,
+            chart_label=chart_label,
+            country_stats=country_stats,
+            device_stats=device_stats,
+            browser_stats=browser_stats,
+            period=period,
+            website_id=website_id,
             csrf_token=get_csrf_token()
         )
+
+    except ValueError as e:
+
+        return str(e), 400
 
     except Error:
 
@@ -441,30 +645,26 @@ def dashboard():
 @login_required
 def export_csv():
 
-    website_id = request.args.get("website_id", type=int)
-
-    if website_id not in (None, 1, 2):
-        return "Invalid website ID", 400
-
     db = None
 
     try:
+        filters = get_dashboard_filters()
+
+        where_sql = filters["where_sql"]
+        params = filters["params"]
+
         db = get_db_connection()
 
-        query = """
-            SELECT v.*, w.website_name
+        query = f"""
+            SELECT
+                v.*,
+                w.website_name
             FROM visitors v
             JOIN websites w
                 ON v.website_id = w.website_id
+            {where_sql}
+            ORDER BY v.id DESC
         """
-
-        params = ()
-
-        if website_id:
-            query += " WHERE v.website_id = %s"
-            params = (website_id,)
-
-        query += " ORDER BY v.id DESC"
 
         df = pd.read_sql(query, db, params=params)
 
@@ -478,6 +678,10 @@ def export_csv():
             as_attachment=True,
             download_name="visitors.csv"
         )
+
+    except ValueError as e:
+
+        return str(e), 400
 
     except Exception:
 
