@@ -197,15 +197,29 @@ def record_visit():
         return jsonify({"error": "Invalid visitor IP"}), 400
 
     # GEOLOCATION
-    country = "Unknown"
-    city = "Unknown"
+country = "Unknown"
+city = "Unknown"
 
+current_time = time.time()
+
+with geo_cache_lock:
+    cached_location = geo_cache.get(ip)
+
+    if cached_location:
+        cached_country, cached_city, cached_time = cached_location
+
+        if current_time - cached_time < GEO_CACHE_DURATION:
+            country = cached_country
+            city = cached_city
+        else:
+            del geo_cache[ip]
+
+if country == "Unknown" and city == "Unknown":
     try:
         response = requests.get(
             f"https://ipwho.is/{ip}",
             timeout=5
         )
-
         response.raise_for_status()
 
         location = response.json()
@@ -214,6 +228,12 @@ def record_visit():
             country = location.get("country") or "Unknown"
             city = location.get("city") or "Unknown"
 
+            with geo_cache_lock:
+                geo_cache[ip] = (
+                    country,
+                    city,
+                    time.time()
+                )
         else:
             app.logger.warning(
                 "Geolocation lookup failed: %s",
@@ -221,9 +241,7 @@ def record_visit():
             )
 
     except requests.Timeout:
-        app.logger.warning(
-            "Geolocation lookup timed out"
-        )
+        app.logger.warning("Geolocation lookup timed out")
 
     except requests.RequestException as e:
         status_code = (
@@ -239,9 +257,7 @@ def record_visit():
         )
 
     except ValueError:
-        app.logger.warning(
-            "Geolocation returned invalid JSON"
-        )
+        app.logger.warning("Geolocation returned invalid JSON")
 
     # DATABASE INSERT
     db = None
