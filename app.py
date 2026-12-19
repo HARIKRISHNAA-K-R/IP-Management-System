@@ -162,7 +162,7 @@ def record_visit():
     if website_id not in (1, 2):
         return jsonify({"error": "Invalid website"}), 400
 
-        # BROWSER INFORMATION
+    # BROWSER INFORMATION
     user_agent = parse(
         request.headers.get("User-Agent", "")
     )
@@ -179,7 +179,7 @@ def record_visit():
     else:
         device = "Other"
 
-        # VALIDATE VISITOR IP
+    # VALIDATE VISITOR IP
     forwarded_ip = request.headers.get(
         "X-Visitor-IP", ""
     ).strip()
@@ -190,7 +190,7 @@ def record_visit():
     except ValueError:
         return jsonify({"error": "Invalid visitor IP"}), 400
 
-        # GEOLOCATION
+    # GEOLOCATION
     country = "Unknown"
     city = "Unknown"
 
@@ -214,7 +214,12 @@ def record_visit():
                 location.get("message", "Unknown error")
             )
 
-        except requests.RequestException as e:
+    except requests.Timeout:
+        app.logger.warning(
+            "Geolocation lookup timed out"
+        )
+
+    except requests.RequestException as e:
         status_code = (
             e.response.status_code
             if e.response is not None
@@ -228,7 +233,9 @@ def record_visit():
         )
 
     except ValueError:
-        app.logger.warning("Geolocation returned invalid JSON")
+        app.logger.warning(
+            "Geolocation returned invalid JSON"
+        )
 
     # DATABASE INSERT
     db = None
@@ -272,7 +279,9 @@ def record_visit():
         }), 201
 
     except Error:
-        app.logger.exception("Database insert failed")
+        app.logger.exception(
+            "Database insert failed"
+        )
 
         return jsonify({
             "error": "Database error"
@@ -284,6 +293,8 @@ def record_visit():
 
         if db and db.is_connected():
             db.close()
+
+
 # CENTRAL DASHBOARD
 @app.route("/dashboard")
 @login_required
